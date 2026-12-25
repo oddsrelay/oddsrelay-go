@@ -345,6 +345,32 @@ func TestQuote(t *testing.T) {
 	}
 }
 
+func TestEmptyEventIDsAreRefusedNotSent(t *testing.T) {
+	f := serve(t, "test-key", jsonReply([]byte("{}")), jsonReply([]byte("{}")))
+	for _, ids := range [][]string{{}, {""}, {" ", ","}} {
+		_, raw := f.Raw(ctx, RawParams{Region: "uk", EventIDs: ids})
+		_, state := f.EventsState(ctx, EventStateParams{Region: "uk", EventIDs: ids})
+		for _, err := range []error{raw, state} {
+			if err == nil || !strings.Contains(err.Error(), "EventIDs is empty") {
+				t.Errorf("EventIDs %q: err = %v", ids, err)
+			}
+		}
+	}
+	if n := len(f.requests()); n != 0 {
+		t.Fatalf("%d requests sent, want none", n)
+	}
+	if _, err := f.Raw(ctx, RawParams{Region: "uk", EventIDs: []string{"a", "b"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Raw(ctx, RawParams{Region: "uk"}); err != nil { // nil: not set, so every event
+		t.Fatal(err)
+	}
+	reqs := f.requests()
+	if reqs[0].query.Get("eventIds") != "a,b" || reqs[1].query.Has("eventIds") {
+		t.Errorf("requests = %v", reqs)
+	}
+}
+
 func TestAmountJSON(t *testing.T) {
 	for _, a := range []Amount{{Value: 5000, Known: true}, {Unlimited: true, Known: true}, {}} {
 		var back Amount

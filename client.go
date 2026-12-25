@@ -239,7 +239,8 @@ type OddsParams struct {
 	MaxTokens int64
 }
 
-// RawParams filters the raw board. Every field is optional, and a zero value is not sent.
+// RawParams filters the raw board. Every field is optional, and a zero value is not sent. An empty EventIDs
+// that is not nil is an error, because the API would answer with every event; a nil one asks for every event.
 type RawParams struct {
 	// Region is one code, or several international codes read as one board, joined with commas
 	// ("us,global"). "uk" is asked alone.
@@ -506,7 +507,7 @@ func query(p any) url.Values {
 				q.Set(name, f)
 			}
 		case []string:
-			if len(f) > 0 {
+			if len(f) > 0 || f != nil && name == "eventIds" { // do refuses a list of ids that came out empty
 				q.Set(name, strings.Join(f, ","))
 			}
 		case *bool:
@@ -565,6 +566,10 @@ func get[T any](ctx context.Context, c *Client, path string, q url.Values, sendK
 }
 
 func (c *Client) do(ctx context.Context, path string, q url.Values, sendKey bool) (*Response, error) {
+	// The API reads one with no id in it (empty, or commas and blanks) as every event, at the whole board's price.
+	if q.Has("eventIds") && strings.TrimSpace(strings.ReplaceAll(q.Get("eventIds"), ",", " ")) == "" {
+		return nil, errors.New("oddsrelay: EventIDs is empty: name at least one id, or leave it nil to ask for every event")
+	}
 	u := c.baseURL + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()

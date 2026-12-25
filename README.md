@@ -126,7 +126,8 @@ outcome's `Lay` is also left as JSON: a list of `LayOffer`, or on `each-way` and
 
 Each field of a params struct is one query parameter of the [API reference](https://oddsrelay.io/docs/reference),
 and a field left at its zero value is not sent. Lists are joined with commas, a `time.Time` is sent in UTC, and the
-`*bool` fields take `oddsrelay.Bool(true)` or `oddsrelay.Bool(false)`:
+`*bool` fields take `oddsrelay.Bool(true)` or `oddsrelay.Bool(false)`. An `EventIDs` list with no id in it is an error,
+because the API would answer it with every event; leave it nil to ask for every event:
 
 ```go
 now := time.Now()
