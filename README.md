@@ -127,7 +127,7 @@ outcome's `Lay` is also left as JSON: a list of `LayOffer`, or on `each-way` and
 Each field of a params struct is one query parameter of the [API reference](https://oddsrelay.io/docs/reference),
 and a field left at its zero value is not sent. Lists are joined with commas, a `time.Time` is sent in UTC, and the
 `*bool` fields take `oddsrelay.Bool(true)` or `oddsrelay.Bool(false)`. An `EventIDs` list with no id in it is an error,
-because the API would answer it with every event; leave it nil to ask for every event:
+as it matches no event; leave it nil to ask for every event:
 
 ```go
 now := time.Now()
@@ -162,6 +162,9 @@ Each region has its own archive with its own first day. A date before it returns
 `date_out_of_range`, whose `Earliest` and `Latest` give the range that region holds. Outside `uk` the archive holds
 bookmakers only. A file is charged in full when its download starts; `maxTokens` above 0 prices it first, and
 `HistoryFiles` lists each file's `Cost`.
+
+A day's closing prices, and its closing file, can list a match twice, once for each stay on the board: one event id, and a
+start and prices for each. So never key rows on the id alone.
 
 ## Event states
 

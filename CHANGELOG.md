@@ -2,8 +2,8 @@
 
 ## 0.2.1 (2026-12-25)
 
-- An `EventIDs` list with no id in it is refused with an error. The API answered it with every event: on the raw board, at the
-  whole board's price. A nil `EventIDs` still asks for every event.
+- An `EventIDs` list with no id in it is refused with an error. The API then answered it with every event: on the raw board, at
+  the whole board's price. A nil `EventIDs` still asks for every event.
 - The package comment and the README say in plain words what the API serves.
 
 ## 0.2.0 (2026-11-18)
