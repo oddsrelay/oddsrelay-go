@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (2026-12-25)
+
+- The package comment and the README say in plain words what the API serves. No change to the code.
+
 ## 0.2.0 (2026-11-18)
 
 - `EventsState` and `EventsChanges`: each event's state in one region, and the changes after a position.

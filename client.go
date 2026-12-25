@@ -1,6 +1,6 @@
-// Package oddsrelay is the OddsRelay Go client: one method for each data, lookup and historical route of
-// the OddsRelay API (https://oddsrelay.io/docs), which serves bookmaker odds for the UK & Ireland and 20 more
-// regions as JSON: raw prices in every region, and UK and Irish bookmakers matched to exchange lay prices.
+// Package oddsrelay is the Go client for the OddsRelay sports betting odds API: one method for each data, lookup
+// and historical route of the API (https://oddsrelay.io/docs), which serves bookmaker odds for the UK & Ireland and
+// 20 more regions as JSON: raw prices in every region, and UK and Irish bookmakers matched to exchange lay prices.
 //
 // The key comes from NewClient or the ODDSRELAY_KEY environment variable and travels only in the
 // Authorization header. Every request asks for gzip, sends back the URL's last ETag so an unchanged
@@ -27,7 +27,7 @@ import (
 
 const (
 	// Version is this client's version, sent in the User-Agent header.
-	Version = "0.2.0"
+	Version = "0.2.1"
 	// ContractVersion is the info.version of the API description these methods follow.
 	ContractVersion = "2026-07-08"
 	// DefaultBaseURL is where the API is served.
