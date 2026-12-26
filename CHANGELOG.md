@@ -4,8 +4,8 @@
 
 - `OddsParams.Format`: with `"bare"`, a matched board that hasn't changed comes back as a free 304. Without it an odds reply
   carries the time it was made, so every call is paid for. A bare reply fills `Data.Data` and leaves `Data.Meta` empty.
-- README: the polling loop uses it, and every call names its markets. One that names none pays for every market in the
-  feed.
+- README: the polling loop uses it, and every `standard` and raw call names its markets. One that names none pays for every
+  market in the feed.
 
 ## 0.2.1 (2026-12-25)
 
