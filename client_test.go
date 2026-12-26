@@ -513,6 +513,29 @@ func TestNotModified(t *testing.T) {
 	}
 }
 
+func TestABareBoardIsReadAsAListAndKeptOnA304(t *testing.T) {
+	var board struct{ Data json.RawMessage }
+	if err := json.Unmarshal(fixture(t, "v2-odds-type.standard_filtered.json"), &board); err != nil {
+		t.Fatal(err)
+	}
+	f := serve(t, "test-key",
+		reply{header: map[string]string{"Content-Type": "application/json", "ETag": `"c1a2b3c4d-334-gz"`}, body: board.Data},
+		reply{status: http.StatusNotModified},
+	)
+	for _, unchanged := range []bool{false, true} {
+		res, err := f.Odds(ctx, "standard", OddsParams{Region: "uk", Markets: []string{"h2h"}, Format: "bare"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.NotModified != unchanged || len(res.Data.Data) == 0 || res.Data.Data[0].EventID == "" {
+			t.Errorf("unchanged %v: %+v", unchanged, res.Data)
+		}
+	}
+	if got := f.requests()[1]; got.query.Get("format") != "bare" || got.header.Get("If-None-Match") != `"c1a2b3c4d-334-gz"` {
+		t.Errorf("the second request: %+v", got)
+	}
+}
+
 func TestRoutes(t *testing.T) {
 	cases := []struct {
 		path, file string

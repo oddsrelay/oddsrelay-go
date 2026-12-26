@@ -48,9 +48,10 @@ func main() {
 	ctx := context.Background()
 
 	res, err := client.Odds(ctx, "standard", oddsrelay.OddsParams{
-		Region:  "uk",
-		Sports:  []string{"soccer"}, // soccer is the API's key for football
-		Markets: []string{"h2h"},
+		Region:     "uk",
+		Sports:     []string{"soccer"}, // the API's key for football
+		Markets:    []string{"h2h"},    // the match result
+		Bookmakers: []string{"ladbrokes"},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -75,11 +76,11 @@ Raw prices, in-play prices, event states and historical odds come from every reg
 code, or several international codes in one call (`uk` is always asked alone). Every other method takes one code.
 
 ```go
-page, err := client.Raw(ctx, oddsrelay.RawParams{Region: "us", Sports: []string{"basketball"}})
+page, err := client.Raw(ctx, oddsrelay.RawParams{Region: "us", Sports: []string{"basketball"}, Markets: []string{"h2h"}})
 // one board, priced as the two together
-both, err := client.Raw(ctx, oddsrelay.RawParams{Region: "us,global", Sports: []string{"basketball"}})
+both, err := client.Raw(ctx, oddsrelay.RawParams{Region: "us,global", Sports: []string{"basketball"}, Markets: []string{"h2h"}})
 // prices on events in play
-live, err := client.Raw(ctx, oddsrelay.RawParams{Region: "us", Sports: []string{"basketball"}, InPlay: "only"})
+live, err := client.Raw(ctx, oddsrelay.RawParams{Region: "us", Sports: []string{"basketball"}, Markets: []string{"h2h"}, InPlay: "only"})
 ```
 
 - The matched boards and the exchanges are served for `uk` only: elsewhere `Odds` returns an `*APIError` with status
@@ -139,9 +140,9 @@ res, err := client.Odds(ctx, "each-way", oddsrelay.OddsParams{
 })
 ```
 
-The client asks for the API's default shapes, the envelope and ISO 8601 dates, so `format` and `dateFormat` are not
-among the fields. The API checks every filter itself: an unknown value returns an `*APIError` whose `Valid` lists
-the accepted values, where the API sends them.
+The client asks for ISO 8601 dates, so `dateFormat` is not among the fields. `Format` is on `OddsParams` alone, for
+[polling](#polling-spend-tokens-only-on-changes). The API checks every filter itself: an unknown value returns an
+`*APIError` whose `Valid` lists the accepted values, where the API sends them.
 
 ## Historical odds
 
@@ -190,7 +191,12 @@ If `since` is too old the API answers 410 with `Code` `since_expired`: take a ne
 `QuoteOdds`, `QuoteRaw` and `QuoteEvent` ask what a call would cost instead of making it. A quote spends no tokens:
 
 ```go
-quote, err := client.QuoteOdds(ctx, "standard", oddsrelay.OddsParams{Region: "uk"})
+quote, err := client.QuoteOdds(ctx, "standard", oddsrelay.OddsParams{
+	Region:     "uk",
+	Sports:     []string{"soccer"},
+	Markets:    []string{"h2h"},
+	Bookmakers: []string{"ladbrokes"},
+})
 if err != nil {
 	log.Fatal(err)
 }
@@ -201,7 +207,12 @@ Or let the client do it. With `MaxTokens` set, `Odds`, `Raw`, `Event` and the pr
 `*QuoteTooHighError`, without making the call, when the cost is above your cap:
 
 ```go
-res, err := client.Raw(ctx, oddsrelay.RawParams{Region: "uk", Sports: []string{"tennis"}, MaxTokens: limit})
+res, err := client.Raw(ctx, oddsrelay.RawParams{
+	Region:    "uk",
+	Sports:    []string{"tennis"},
+	Markets:   []string{"h2h"},
+	MaxTokens: limit,
+})
 var high *oddsrelay.QuoteTooHighError
 if errors.As(err, &high) {
 	fmt.Printf("this call costs %d tokens: add filters to narrow it\n", high.Cost)
@@ -210,21 +221,41 @@ if errors.As(err, &high) {
 
 ## Polling: spend tokens only on changes
 
-The client keeps the `ETag` of each URL it has fetched and sends it back as `If-None-Match`. When nothing has changed
-the API answers 304, which spends no tokens, and the result has `NotModified` set, with the `Data` you already have:
+The client keeps the `ETag` of each URL it has fetched and sends it back as `If-None-Match`. Ask for a matched board
+with `Format: "bare"`, and a reply that hasn't changed is a 304, which is free:
 
 ```go
 for {
-	res, err := client.Odds(ctx, "standard", oddsrelay.OddsParams{Region: "uk", Sports: []string{"soccer"}})
+	res, err := client.Odds(ctx, "standard", oddsrelay.OddsParams{
+		Region:     "uk",
+		Sports:     []string{"soccer_english_premier_league"},
+		Markets:    []string{"h2h"},
+		Bookmakers: []string{"bet365"},
+		Exchanges:  []string{"smarkets"},
+		Format:     "bare",
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
 	if !res.NotModified {
-		updateMyScreen(res.Data)
+		for _, event := range res.Data.Data {
+			fmt.Println(event.CommenceTime, event.HomeTeam, "v", event.AwayTeam)
+		}
 	}
-	time.Sleep(pollInterval)
+	fmt.Println(res.Tokens.Cost, "tokens") // 0 when nothing has changed
+	time.Sleep(time.Minute)
 }
 ```
+
+- A bare reply is the list of events alone: `Data.Data` holds it, and `Data.Meta` is empty.
+- A 304 has `NotModified` set, and its `Data` is the list you already have.
+- When anything in the list has changed, even the money available at an exchange, you get the whole new list, at the
+  call's full price.
+- Without `Format: "bare"` an odds reply carries the time it was made, so its `ETag` changes and you pay for every call.
+  `Raw` has no such field: there, `UpdatedSince` [asks for only what has
+  changed](https://oddsrelay.io/docs/guides/walking-raw#following-changes).
+- Name the markets you want. On `standard`, `dutching` and `raw`, a call that names none pays for every market in the
+  feed, even the ones your bookmakers don't have.
 
 A client keeps the last 32 URLs it has read, so make one client and share it. It is safe for concurrent use.
 
@@ -233,7 +264,7 @@ A client keeps the last 32 URLs it has read, so make one client and share it. It
 `Raw`, `Sports`, `Events`, `EventsState` and the history methods return a page at a time. `RawPages` walks the raw board for you, to the last page:
 
 ```go
-err := client.RawPages(ctx, oddsrelay.RawParams{Region: "uk", Sports: []string{"tennis"}},
+err := client.RawPages(ctx, oddsrelay.RawParams{Region: "uk", Sports: []string{"tennis"}, Markets: []string{"h2h"}},
 	func(page *oddsrelay.Result[oddsrelay.RawPage]) error {
 		handle(page.Data.Data)
 		return nil // return an error to stop
@@ -266,7 +297,12 @@ Network failures come back from `net/http` as they are, and a cancelled or expir
 Branch on `Code`, never on the message, which may change. Quote `RequestID` when you contact us.
 
 ```go
-_, err := client.Odds(ctx, "dutching", oddsrelay.OddsParams{Region: "uk"})
+_, err := client.Odds(ctx, "standard", oddsrelay.OddsParams{
+	Region:     "uk",
+	Sports:     []string{"soccer"},
+	Markets:    []string{"h2h"},
+	Bookmakers: []string{"ladbrokes"},
+})
 var apiErr *oddsrelay.APIError
 if errors.As(err, &apiErr) && apiErr.Code == "insufficient_tokens" {
 	fmt.Printf("needs %d tokens, %s left until %s\n", apiErr.Cost, apiErr.Remaining, apiErr.ResetsAt)

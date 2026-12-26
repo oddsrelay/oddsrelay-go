@@ -3,8 +3,9 @@
 // 20 more regions as JSON: raw prices in every region, and UK and Irish bookmakers matched to exchange lay prices.
 //
 // The key comes from NewClient or the ODDSRELAY_KEY environment variable and travels only in the
-// Authorization header. Every request asks for gzip, sends back the URL's last ETag so an unchanged
-// reply is a free 304, and waits out a 429's Retry-After, three requests in all.
+// Authorization header. Every request asks for gzip, sends back the URL's last ETag and waits out a
+// 429's Retry-After, three requests in all. To poll a matched board, set Format to "bare": an unchanged
+// reply is then a free 304.
 package oddsrelay
 
 import (
@@ -234,6 +235,9 @@ type OddsParams struct {
 	CommenceTimeFrom time.Time `query:"commenceTimeFrom"`
 	CommenceTimeTo   time.Time `query:"commenceTimeTo"`
 	InPlay           string    `query:"inPlay"` // "standard" and "dutching" only: "exclude" (the default) or "only"
+	// Format "bare" asks for the list of events alone, and leaves Data.Meta empty. A bare reply that hasn't
+	// changed is a free 304. Any other carries the time it was made, so every call is paid for.
+	Format string `query:"format"`
 	// MaxTokens, above 0, quotes the call first and returns a *QuoteTooHighError, without
 	// making it, when it would cost more. It is not sent.
 	MaxTokens int64
@@ -555,11 +559,15 @@ func get[T any](ctx context.Context, c *Client, path string, q url.Values, sendK
 		return nil, err
 	}
 	res := &Result[T]{Response: *r}
-	if s, ok := any(&res.Data).(*string); ok {
+	var data any = &res.Data
+	if board, ok := data.(*MatchedBoard); ok && bytes.HasPrefix(r.Body, []byte("[")) {
+		data = &board.Data // Format "bare": the list of events alone
+	}
+	if s, ok := data.(*string); ok {
 		*s = string(r.Body)
-	} else if b, ok := any(&res.Data).(*[]byte); ok {
+	} else if b, ok := data.(*[]byte); ok {
 		*b = r.Body
-	} else if err := json.Unmarshal(r.Body, &res.Data); err != nil {
+	} else if err := json.Unmarshal(r.Body, data); err != nil {
 		return nil, fmt.Errorf("oddsrelay: reading the reply to %s: %w", path, err)
 	}
 	return res, nil

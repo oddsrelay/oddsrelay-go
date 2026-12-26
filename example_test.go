@@ -37,7 +37,7 @@ func ExampleClient_RawPages() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	err = client.RawPages(context.Background(), oddsrelay.RawParams{Region: "uk", Sports: []string{"tennis"}},
+	err = client.RawPages(context.Background(), oddsrelay.RawParams{Region: "uk", Sports: []string{"tennis"}, Markets: []string{"h2h"}},
 		func(page *oddsrelay.Result[oddsrelay.RawPage]) error {
 			for _, event := range page.Data.Data {
 				fmt.Println(event.CommenceTime, event.HomeTeam, "v", event.AwayTeam)
@@ -55,9 +55,11 @@ func ExampleClient_Odds_maxTokens() {
 		log.Fatal(err)
 	}
 	board, err := client.Odds(context.Background(), "standard", oddsrelay.OddsParams{
-		Region:    "uk",
-		Sports:    []string{"soccer"},
-		MaxTokens: 50, // quote first, and make the call only if it costs 50 tokens or fewer
+		Region:     "uk",
+		Sports:     []string{"soccer"},
+		Markets:    []string{"h2h"},
+		Bookmakers: []string{"ladbrokes"},
+		MaxTokens:  50, // quote first, and make the call only if it costs 50 tokens or fewer
 	})
 	var high *oddsrelay.QuoteTooHighError
 	if errors.As(err, &high) {
