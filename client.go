@@ -28,7 +28,7 @@ import (
 
 const (
 	// Version is this client's version, sent in the User-Agent header.
-	Version = "0.2.1"
+	Version = "0.3.0"
 	// ContractVersion is the info.version of the API description these methods follow.
 	ContractVersion = "2026-07-08"
 	// DefaultBaseURL is where the API is served.
@@ -363,7 +363,7 @@ func (c *Client) RawPages(ctx context.Context, p RawParams, fn func(*Result[RawP
 	}
 }
 
-// Event gets one event's raw prices.
+// Event gets one event's raw prices, in every market. To pay for fewer, use Raw with EventIDs and Markets.
 func (c *Client) Event(ctx context.Context, id string, p EventParams) (*Result[RawEvent], error) {
 	return priced[RawEvent](ctx, c, "/v2/odds/event/"+url.PathEscape(id), query(p), p.MaxTokens)
 }

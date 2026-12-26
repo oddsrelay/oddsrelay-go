@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-26)
 
 - `OddsParams.Format`: with `"bare"`, a matched board that hasn't changed comes back as a free 304. Without it an odds reply
   carries the time it was made, so every call is paid for. A bare reply fills `Data.Data` and leaves `Data.Meta` empty.

@@ -97,7 +97,7 @@ Every method takes a `context.Context` first.
 | `Odds(ctx, board, OddsParams)` | `GET /v2/odds/{type}` | Matched odds for one board: `standard`, `2up`, `dutching`, `each-way`, `extra-place` or `bog` |
 | `Raw(ctx, RawParams)` | `GET /v2/odds/raw` | Bookmaker and exchange prices by event, unpaired, a page at a time |
 | `RawPages(ctx, RawParams, fn)` | `GET /v2/odds/raw` | Every page of the raw board, one call of `fn` each |
-| `Event(ctx, id, EventParams)` | `GET /v2/odds/event/{id}` | One event's raw prices |
+| `Event(ctx, id, EventParams)` | `GET /v2/odds/event/{id}` | One event's raw prices, in every market. To pay for fewer, use `Raw` with `EventIDs` and `Markets` |
 | `QuoteOdds`, `QuoteRaw`, `QuoteEvent` | the same three routes, with `quote=true` | What the call would cost, without making it |
 | `Sports(ctx, SportsParams)` | `GET /v2/sports` | Sport and competition keys, a page at a time |
 | `Events(ctx, sport, EventsParams)` | `GET /v2/events` | Events for one sport key, a page at a time |
